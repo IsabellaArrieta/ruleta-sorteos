@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ruleta de Sorteos — Niñas y Niños</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .wheel-shadow { filter: drop-shadow(0 18px 35px rgba(15, 23, 42, 0.18)); }
+    @keyframes popIn {
+      0% { transform: scale(0.85); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop { animation: popIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+  <!-- Top Bar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-rose-500 via-fuchsia-500 to-indigo-600 flex items-center justify-center text-white shadow-sm">
+          <i data-lucide="sparkles" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900">Ruleta de Sorteos</h1>
+          <p class="text-xs text-slate-500" id="datasetStatus">265 participantes cargados (124 niñas · 141 niños)</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="soundToggleBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">
+          <i data-lucide="volume-2" class="w-4 h-4 text-indigo-600" id="soundIcon"></i>
+          <span id="soundLabel">Sonido: ON</span>
+        </button>
+
+        <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-xs font-semibold text-indigo-700 cursor-pointer transition">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+          <span>Cargar Excel (.xlsx)</span>
+          <input id="excelInput" type="file" accept=".xlsx,.xls" class="hidden" />
+        </label>
+
+        <button id="resetAllBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-semibold text-rose-700 transition">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+          <span>Restablecer</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <!-- Left Column: Filters & Roulette -->
+    <section class="lg:col-span-7 flex flex-col gap-5">
+      <!-- Filter Card -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <!-- Gender Filter -->
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">1. Género</label>
+            <div class="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl" id="genderFilterGroup">
+              <button type="button" data-gender="F" class="gender-btn px-2.5 py-2 rounded-lg text-xs font-semibold transition">Niñas</button>
+              <button type="button" data-gender="M" class="gender-btn px-2.5 py-2 rounded-lg text-xs font-semibold transition">Niños</button>
+              <button type="button" data-gender="ALL" class="gender-btn px-2.5 py-2 rounded-lg text-xs font-semibold transition">Ambos</button>
+            </div>
+          </div>
+
+          <!-- Age Preset Filter -->
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">2. Rango de Edad</label>
+            <div class="flex flex-wrap gap-1.5" id="agePresetGroup">
+              <button type="button" data-preset="ALL" class="age-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition">Todas</button>
+              <button type="button" data-preset="0-2" class="age-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition">0–2 años</button>
+              <button type="button" data-preset="3-5" class="age-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition">3–5 años</button>
+              <button type="button" data-preset="6-10" class="age-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition">6–10 años</button>
+              <button type="button" data-preset="CUSTOM" class="age-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition">Otro</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Custom Age Inputs -->
+        <div id="customAgeRow" class="hidden mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center gap-3">
+          <span class="text-xs font-semibold text-slate-600">Edad personalizada:</span>
+          <div class="flex items-center gap-2">
+            <input id="minAgeInput" type="number" min="0" max="18" value="0" class="w-16 px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg text-center font-semibold" />
+            <span class="text-xs text-slate-400">a</span>
+            <input id="maxAgeInput" type="number" min="0" max="18" value="10" class="w-16 px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg text-center font-semibold" />
+            <span class="text-xs text-slate-500">años</span>
+          </div>
+          <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 ml-auto cursor-pointer">
+            <input id="includeNoAgeCheck" type="checkbox" class="rounded border-slate-300 text-indigo-600" />
+            <span>Incluir registros sin edad</span>
+          </label>
+        </div>
+
+        <!-- Summary Pill Bar -->
+        <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+              <span id="eligibleCountBadge">0 disponibles</span>
+            </span>
+            <span class="text-xs text-slate-500" id="excludedCountText">0 ya ganaron</span>
+          </div>
+          <span class="text-xs font-medium text-slate-400" id="activeFilterLabel">Filtro: Niñas · Todas las edades</span>
+        </div>
+      </div>
+
+      <!-- Roulette Wheel Card -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm flex flex-col items-center">
+        <div class="relative w-full max-w-[440px] aspect-square flex items-center justify-center">
+          <!-- Top Pointer -->
+          <div class="absolute -top-2 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
+            <svg width="36" height="42" viewBox="0 0 36 42" fill="none">
+              <path d="M18 40L3 10C1.5 6.5 4 2 8 2H28C32 2 34.5 6.5 33 10L18 40Z" fill="#0F172A" stroke="#FFFFFF" stroke-width="3"/>
+            </svg>
+          </div>
+
+          <canvas id="wheelCanvas" class="w-full h-full wheel-shadow rounded-full"></canvas>
+
+          <!-- Center Hub Button -->
+          <button id="centerSpinBtn" type="button" class="absolute z-10 w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-white border-4 border-slate-900 shadow-lg flex flex-col items-center justify-center hover:scale-105 active:scale-95 transition disabled:opacity-50 disabled:cursor-not-allowed">
+            <span class="text-xs sm:text-sm font-extrabold uppercase tracking-tight text-slate-900">Girar</span>
+          </button>
+        </div>
+
+        <div class="mt-5 w-full flex flex-col sm:flex-row items-center justify-center gap-3">
+          <button id="spinBtn" type="button" class="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-fuchsia-600 hover:from-indigo-700 hover:to-fuchsia-700 text-white font-bold text-base shadow-md hover:shadow-lg active:scale-[0.98] transition disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2">
+            <i data-lucide="play" class="w-5 h-5"></i>
+            <span>¡GIRAR RULETA!</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Winners & Available Participants -->
+    <section class="lg:col-span-5 flex flex-col gap-5">
+      <!-- Winners History Card -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <i data-lucide="trophy" class="w-5 h-5 text-amber-500"></i>
+            <h2 class="text-base font-bold text-slate-900">Ganadores (<span id="winnersCount">0</span>)</h2>
+          </div>
+          <button id="undoWinnerBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 transition disabled:opacity-40 disabled:cursor-not-allowed">
+            <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
+            <span>Deshacer último</span>
+          </button>
+        </div>
+        <p class="text-xs text-slate-500 mb-3">Quienes ganan salen automáticamente de los próximos sorteos.</p>
+        <div id="winnersList" class="space-y-2 max-h-60 overflow-y-auto pr-1">
+          <div class="text-center py-6 text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
+            Aún no hay ganadores en esta sesión.
+          </div>
+        </div>
+      </div>
+
+      <!-- Available Participants Card -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex-1 flex flex-col">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <i data-lucide="users" class="w-5 h-5 text-indigo-600"></i>
+            <h2 class="text-base font-bold text-slate-900">En la ruleta (<span id="poolListCount">0</span>)</h2>
+          </div>
+          <input id="searchPoolInput" type="text" placeholder="Buscar nombre..." class="w-40 sm:w-44 px-3 py-1.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div id="poolList" class="space-y-1.5 max-h-[340px] overflow-y-auto pr-1"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Winner Modal -->
+  <div id="winnerModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl text-center animate-pop border border-slate-100">
+      <div class="mx-auto w-16 h-16 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mb-4">
+        <i data-lucide="party-popper" class="w-9 h-9"></i>
+      </div>
+      <div id="winnerBadge" class="inline-block px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider mb-2"></div>
+      <h3 id="winnerName" class="text-2xl sm:text-3xl font-extrabold text-slate-900 leading-tight mb-1"></h3>
+      <p id="winnerAge" class="text-sm font-medium text-slate-500 mb-6"></p>
+
+      <div class="flex flex-col gap-2.5">
+        <button id="confirmWinnerBtn" type="button" class="w-full py-3.5 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm transition">
+          Confirmar ganador (sacar de próximos sorteos)
+        </button>
+        <button id="discardWinnerBtn" type="button" class="w-full py-3 px-5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition">
+          No estaba presente / Dejar en la ruleta
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reset Confirmation Modal -->
+  <div id="resetModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl animate-pop">
+      <h3 class="text-lg font-bold text-slate-900 mb-2">¿Restablecer sorteo?</h3>
+      <p class="text-sm text-slate-600 mb-5">Se limpiará la lista de ganadores actuales y todos los niños y niñas volverán a estar disponibles en la ruleta.</p>
+      <div class="flex items-center justify-end gap-2">
+        <button id="cancelResetBtn" type="button" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-semibold text-slate-700">Cancelar</button>
+        <button id="confirmResetBtn" type="button" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-sm font-semibold text-white">Sí, restablecer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toastBox" class="fixed bottom-5 right-5 z-50 hidden px-4 py-3 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-lg"></div>
+
+  <script>
+    const INITIAL_PARTICIPANTS = [{"id": "F-1", "num": 1, "gender": "F", "nombres": "Emili", "apellidos": "Castellano Consuegra", "fullName": "Emili Castellano Consuegra", "ageYears": 9, "ageLabel": "9 años", "obs": "*"}, {"id": "F-2", "num": 2, "gender": "F", "nombres": "Julieth", "apellidos": "Peña Flores", "fullName": "Julieth Peña Flores", "ageYears": 9, "ageLabel": "9 años", "obs": ""}, {"id": "F-3", "num": 3, "gender": "F", "nombres": "Catteleya", "apellidos": "Flores Cabarcas", "fullName": "Catteleya Flores Cabarcas", "ageYears": 4, "ageLabel": "4 años", "obs": ""}, {"id": "F-4", "num": 4, "gender": "F", "nombres": "Aranza", "apellidos": "Pertuz Díaz", "fullName": "Aranza Pertuz Díaz", "ageYears": 8, "ageLabel": "8 años", "obs": ""}, {"id": "F-5", "num": 5, "gender": "F", "nombres": "Brianda", "apellidos": "Padilla Doria", "fullName": "Brianda Padilla Doria", "ageYears": 5, "ageLabel": "5 años", "obs": "*"}, {"id": "F-6", "num": 6, "gender": "F", "nombres": "Maure", "apellidos": "Marrugo Zuárez", "fullName": "Maure Marrugo Zuárez", "ageYears": 4, "ageLabel": "4 años", "obs": "*"}, {"id": "F-7", "num": 7, "gender": "F", "nombres": "Amelia", "apellidos": "Castilla Pereira", "fullName": "Amelia Castilla Pereira", "ageYears": 1, "ageLabel": "1 año", "obs": ""}, {"id": "F-8", "num": 8, "gender": "F", "nombres": "Hellen Sofia", "apellidos": "Guardo Marrugo", "fullName": "Hellen Sofia Guardo Marrugo", "ageYears": 4, "ageLabel": "4 años", "obs": ""}, {"id": "F-9", "num": 9, "gender": "F", "nombres": "Yulisa", "apellidos": "Marrugo Peñaranda", "fullName": "Yulisa Marrugo Peñaranda", "ageYears": 4, "ageLabel": "4 años", "obs": ""}, {"id": "F-10", "num": 10, "gender": "F", "nombres": "Nailen Andrea", "apellidos": "Gonzales Castilla", "fullName": "Nailen Andrea Gonzales Castilla", "ageYears": 5, "ageLabel": "5 años", "obs": ""}, {"id": "F-11", "num": 11, "gender": "F", "nombres": "Emili Sofia", "apellidos": "Barrio Castro", "fullName": "Emili Sofia Barrio Castro", "ageYears": 2, "ageLabel": "2 años", "obs": ""}, {"id": "F-12", "num": 12, "gender": "F", "nombres": "Brenda", "apellidos": "Urtado", "fullName": "Brenda Urtado", "ageYears": 7, "ageLabel": "7 años", "obs": ""}, {"id": "F-13", "num": 13, "gender": "F", "nombres": "Laineth Jhoana", "apellidos": "Romerin Romero", "fullName": "Laineth Jhoana Romerin Romero", "ageYears": 10, "ageLabel": "10 años", "obs": ""}, {"id": "F-14", "num": 14, "gender": "F", "nombres": "Divanis", "apellidos": "Carbonel Chamorro", "fullName": "Divanis Carbonel Chamorro", "ageYears": 4, "ageLabel": "4 años", "obs": ""}, {"id": "F-15", "num": 15, "gender": "F", "nombres": "Arehana", "apellidos": "Wílchez Chamorro", "fullName": "Arehana Wílchez Chamorro", "ageYears": 1, "ageLabel": "1 año", "obs": ""}, {"id": "F-16", "num": 16, "gender": "F", "nombres": "Shirleys", "apellidos": "Garcia", "fullName": "Shirleys Garcia", "ageYears": 5, "ageLabel": "5 años", "obs": ""}, {"id": "F-17", "num": 17, "gender": "F", "nombres": "Kimberlim", "apellidos": "Rollo Franco", "fullName": "Kimberlim Rollo Franco", "ageYears": 3, "ageLabel": "3 años", "obs": "*"}, {"id": "F-18", "num": 18, "gender": "F", "nombres": "Shaira", "apellidos": "Rollo Meza", "fullName": "Shaira Rollo Meza", "ageYears": 10, "ageLabel": "10 años", "obs": ""}, {"id": "F-19", "num": 19, "gender": "F", "nombres": "Luisiana", "apellidos": "Rollo Muñoz", "fullName": "Luisiana Rollo Muñoz", "ageYears": 5, "ageLabel": "5 años", "obs": ""}, {"id": "F-20", "num": 20, "gender": "F", "nombres": "Yordiany", "apellidos": "Rollo Muñoz", "fullName": "Yordiany Rollo Muñoz", "ageYears": 6, "ageLabel": "6 años", "obs": ""}, {"id": "F-21", "num": 21, "gender": "F", "nombres": "Marianyelis", "apellidos": "Rollo Rebollero", "fullName": "Marianyelis Rollo Rebollero", "ageYears": 10, "ageLabel": "10 años", "obs": ""}, {"id": "F-22", "num": 22, "gender": "F", "nombres": "Geliany Sofia", "apellidos": "Jimenez Guzmán", "fullName": "Geliany Sofia Jimenez Guzmán", "ageYears": 3, "ageLabel": "3 años", "obs": "*"}, {"id": "F-23", "num": 23, "gender": "F", "nombres": "Catteleya", "apellidos": "Zabalsa Murín", "fullName": "Catteleya Zabalsa Murín", "ageYears": 8, "ageLabel": "8 años", "obs": ""}, {"id": "F-24", "num": 24, "gender": "F", "nombres": "Alejandra", "apellidos": "Bello Moreno", "fullName": "Alejandra Bello Moreno", "ageYears": 9, "ageLabel": "9 años", "obs": "*"}, {"id": "F-25", "num": 25, "gender": "F", "nombres": "Paula Andrea", "apellidos": "Moreno Figueroa", "fullName": "Paula Andrea Moreno Figueroa", "ageYears": 7, "ageLabel": "7 años", "obs": ""}, {"id": "F-26", "num": 26, "gender": "F", "nombres": "Riana", "apellidos": "Cabarcas Ortega", "fullName": "Riana Cabarcas Ortega", "ageYears": 2, "ageLabel": "2 años", "obs": "*"}, {"id": "F-27", "num": 27, "gender": "F", "nombres": "Leidy Laura", "apellidos": "Pajaro Cabarcas", "fullName": "Leidy Laura Pajaro Cabarcas", "ageYears": 7, "ageLabel": "7 años", "obs": ""}, {"id": "F-28", "num": 28, "gender": "F", "nombres": "Valery", "apellidos": "Cervante Herrera", "fullName": "Valery Cervante Herrera", "ageYears": 9, "ageLabel": "9 años", "obs": ""}, {"id": "F-29", "num": 29, "gender": "F", "nombres": "Alana", "apellidos": "Marrugo Alcala", "fullName": "Alana Marrugo Alcala", "ageYears": 4, "ageLabel": "4 años", "obs": ""}, {"id": "F-30", "num": 30, "gender": "F", "nombres": "Hellen Daniela", "apellidos": "Barrera Zabaleta", "fullName": "Hellen Daniela Barrera Zabaleta", "ageYears": 6, "ageLabel": "6 años", "obs": "*"}, {"id": "F-31", "num": 31, "gender": "F", "nombres": "Dailianis", "apellidos": "Pajaro Perez", "fullName": "Dailianis Pajaro Perez", "ageYears": 8, "ageLabel": "8 años", "obs": ""}, {"id": "F-32", "num": 32, "gender": "F", "nombres": "Zoe", "apellidos": "Puello Pajaro", "fullName": "Zoe Puello Pajaro", "ageYears": 2, "ageLabel": "2 años", "obs": ""}, {"id": "F-33", "num": 33, "gender": "F", "nombres": "Isayanis", "apellidos": "Peña Barrio", "fullName": "Isayanis Peña Barrio", "ageYears": 6, "ageLabel": "6 años", "obs": "*"}, {"id": "F-34", "num": 34, "gender": "F", "nombres": "Mariana", "apellidos": "Arazola Reye", "fullName": "Mariana Arazola Reye", "ageYears": 6, "ageLabel": "6 años", "obs": ""}, {"id": "F-35", "num": 35, "gender": "F", "nombres": "Dariana", "apellidos": "Barrio Garcia", "fullName": "Dariana Barrio Garcia", "ageYears": 3, "ageLabel": "3 años", "obs": ""}, {"id": "F-36", "num": 36, "gender": "F", "nombres": "Dairis", "apellidos": "Barrio Garcia", "fullName": "Dairis Barrio Garcia", "ageYears": 7, "ageLabel": "7 años", "obs": ""}, {"id": "F-37", "num": 37, "gender": "F", "nombres": "Maure Sofia", "apellidos": "Barrio", "fullName": "Maure Sofia Barrio", "ageYears": 10, "ageLabel": "10 años", "obs": ""}, {"id": "F-38", "num": 38, "gender": "F", "nombres": "Talis", "apellidos": "Varón", "fullName": "Talis Varón", "ageYears": 8, "ageLabel": "8 años", "obs": ""}, {"id": "F-39", "num": 39, "gender": "F", "nombres": "Ester Sofia", "apellidos": "Romero Padilla", "fullName": "Ester Sofia Romero Padilla", "ageYears": 8, "ageLabel": "8 años", "obs": ""}, {"id": "F-40", "num": 40, "gender": "F", "nombres": "Emerick Isela", "apellidos": "Valenzuela Castro", "fullName": "Emerick Isela Valenzuela Castro", "ageYears": 6, "ageLabel": "6 años", "obs": ""}, {"id": "F-41", "num": 41, "gender": "F", "nombres": "Tiffany Celeste", "apellidos": "Padilla", "fullName": "Tiffany Celeste Padilla", "ageYears": 5, "ageLabel": "5 años", "obs": ""}, {"id": "F-42", "num": 42, "gender": "F", "nombres": "Melany", "apellidos": "de Salas Orozco", "fullName": "Melany de Salas Orozco", "ageYears": 8, "ageLabel": "8 años", "obs": ""}, {"id": "F-43", "num": 43, "gender": "F", "nombres": "Shaira", "apellidos": "Hernandez Rodriguez", "fullName": "Shaira Hernandez Rodriguez", "ageYears": 10, "ageLabel": "10 años", "obs": ""}, {"id": "F-44", "num": 44, "gender": "F", "nombres": "Dairelis", "apellidos": "Guzman Orozco", "fullName": "Dairelis Guzman Orozco", "ageYears": 3, "ageLabel": "3 años", "obs": ""}, {"id": "F-45", "num": 45, "gender": "F", "nombres": "Keren Sofia", "apellidos": "Cerda Mercado", "fullName": "Keren Sofia Cerda Mercado", "ageYears": 7, "ageLabel": "7 años", "obs": ""}, {"id": "F-46", "num": 46, "gender": "F", "nombres": "Lauren Sofia", "apellidos": "Cerda Guzman", "fullName": "Lauren Sofia Cerda Guzman", "ageYears": 6, "ageLabel": "6 años", "obs": ""}, {"id": "F-47", "num": 47, "gender": "F", "nombres": "Luisiana Sofia", "apellidos": "Estivenson Ruiz", "fullName": "Luisiana Sofia Estivenson Ruiz", "ageYears": 5, "ageLabel": "5 años", "obs": ""}, {"id": "F-48", "num": 48, "gender": "F", "nombres": "Saray", "apellidos": "Marrugo Guarin", "fullName": "Saray Marrugo Guarin", "ageYears": 3, "ageLabel": "3 años", "obs": ""}, {"id": "F-49", "num": 49, "gender": "F", "nombres": "Dulce Maria", "apellidos": "Estrada Viellard", "fullName": "Dulce Maria Estrada Viellard", "ageYears": 9, "ageLabel": "9 años", "obs": ""}, {"id": "F-50", "num": 50, "gender": "F", "nombres": "Emili", "apellidos": "Paternina Castillo", "fullName": "Emili Paternina Castillo", "ageYears": 6, "ageLabel": "6 años", "obs": ""}, {"id": "F-51", "num": 51, "gender": "F", "nombres": "Valerin Sofia", "apellidos": "Orozco Franco", "fullName": "Valerin Sofia Orozco Franco", "ageYears": 6, "ageLabel": "6 años", "obs": ""}, {"id": "F-52", "num": 52, "gender": "F", "nombres": "Yoselin", "apellidos": "Cuadro Romon", "fullName": "Yoselin Cuadro Romon", "ageYears": 6, "ageLabel": "6 años", "obs": ""}, {"id": "F-53", "num": 53, "gender": "F", "nombres": "Daelis", "apellidos": "Montalvos", "fullName": "Daelis Montalvos", "ageYears": 1, "ageLabel": "1 año", "obs": ""}, {"id": "F-54", "num": 54, "gender": "F", "nombres": "Melanis Sofia", "apellidos": "Cervante Cueto", "fullName": "Melanis Sofia Cervante Cueto", "ageYears": 5, "ageLabel": "5 años", "obs": ""}, {"id": "F-55", "num": 55, "gender": "F", "nombres": "Brailin", "apellidos": "Gonzales", "fullName": "Brailin Gonzales", "ageYears": 1, "ageLabel": "1 año", "obs": ""}, {"id": "F-56", "num": 56, "gender": "F", "nombres": "Yeliany Sofia", "apellidos": "Simanca Cerpa", "fullName": "Yeliany Sofia Simanca Cerpa", "ageYears": 3, "ageLabel": "3 años", "obs": ""}, {"id": "F-57", "num": 57, "gender": "F", "nombres": "Luisana", "apellidos": "Garcia Pajaro", "fullName": "Luisana Garcia Pajaro", "ageYears": 9, "ageLabel": "9 años", "obs": ""}, {"id": "F-58", "num": 58, "gender": "F", "nombres": "Leiren", "apellidos": "Garcia Pajaro", "fullName": "Leiren Garcia Pajaro", "ageYears": 7, "ageLabel": "7 años", "obs": ""}, {"id": "F-59", "num": 59, "gender": "F", "nombres": "Edith", "apellidos": "Garcia Pajaro", "fullName": "Edith Garcia Pajaro", "ageYears": 6, "ageLabel": "6 años", "obs": ""}, {"id": "F-60", "num": 60, "gender": "F", "nombres": "Cecia Maria", "apellidos": "Padilla Beltran", "fullName": "Cecia Maria Padilla Beltran", "ageYears": 3, "ageLabel": "3 años", "obs": ""}, {"id": "F-61", "num": 61, "gender": "F", "nombres": "Shaday", "apellidos": "Beltrán Cabarcas", "fullName": "Shaday Beltrán Cabarcas", "ageYears": 4, "ageLabel": "4 años", "obs": "*"}, {"id": "F-62", "num": 62, "gender": "F", "nombres": "Marianyelis", "apellidos": "Perez Taras", "fullName": "Marianyelis Perez Taras", "ageYears": 8, "ageLabel": "8 años", "obs": ""}, {"id": "F-63", "num": 63, "gender": "F", "nombres": "Mariana Sofia", "apellidos": "Taras Camargo", "fullName": "Mariana Sofia Taras Camargo", "ageYears": 4, "ageLabel": "4 años", "obs": ""}, {"id": "F-64", "num": 64, "gender": "F", "nombres": "Maria del Carmen", "apellidos": "Rojas Taras", "fullName": "Maria del Carmen Rojas Taras", "ageYears": 4, "ageLabel": "4 años", "obs": ""}, {"id": "F-65", "num": 65, "gender": "F", "nombres": "Valerin Sofia", "apellidos": "Navarro Camargo", "fullName": "Valerin Sofia Navarro Camargo", "ageYears": 3, "ageLabel": "3 años", "obs": ""}, {"id": "F-66", "num": 66, "gender": "F", "nombres": "Lorainer Sofia", "apellidos": "Perez Camargo", "fullName": "Lorainer Sofia Perez Camargo", "ageYears": 1, "ageLabel": "1 año", "obs": ""}, {"id": "F-67", "num": 67, "gender": "F", "nombres": "Michel de los Angeles", "apellidos": "Camargo Pajaro", "fullName": "Michel de los Angeles Camargo Pajaro", "ageYears": 10, "ageLabel": "10 años", "obs": ""}, {"id": "F-68", "num": 68, "gender": "F", "nombres": "Lis Yohana", "apellidos": "Romerin Llerena", "fullName": "Lis Yohana Romerin Llerena", "ageYears": 6, "ageLabel": "6 años", "obs": ""}, {"id": "F-69", "num": 69, "gender": "F", "nombres": "Alara", "apellidos": "Romerin Llerena", "fullName": "Alara Romerin Llerena", "ageYears": 3, "ageLabel": "3 años", "obs": ""}, {"id": "F-70", "num": 70, "gender": "F", "nombres": "Samara", "apellidos": "Romerin Llerena", "fullName": "Samara Romerin Llerena", "ageYears": 1, "ageLabel": "1 año", "obs": ""}, {"id": "F-71", "num": 71, "gender": "F", "nombres": "Bianca Isabela", "apellidos": "Arroyo Romerin", "fullName": "Bianca Isabela Arroyo Romerin", "ageYears": 10, "ageLabel": "10 años", "obs": ""}, {"id": "F-72", "num": 72, "gender": "F", "nombres": "Escarleth Sofia", "apellidos": "Llerena Romerin", "fullName": "Escarleth Sofia Llerena Romerin", "ageYears": 9, "ageLabel": "9 años", "obs": ""}, {"id": "F-73", "num": 73, "gender": "F", "nombres": "Valentina Sofia", "apellidos": "Llerena Romerin", "fullName": "Valentina Sofia Llerena Romerin", "ageYears": 8, "ageLabel": "8 años", "obs": ""}, {"id": "F-74", "num": 74, "gender": "F", "nombres": "Adriana Lucia", "apellidos": "Castro Merlano", "fullName": "Adriana Lucia Castro Merlano", "ageYears": 9, "ageLabel": "9 años", "obs": ""}, {"id": "F-75", "num": 75, "gender": "F", "nombres": "Victoria", "apellidos": "Romerin", "fullName": "Victoria Romerin", "ageYears": 10, "ageLabel": "10 años", "obs": ""}, {"id": "F-76", "num": 76, "gender": "F", "nombres": "Luisana", "apellidos": "Romerin Ruiz", "fullName": "Luisana Romerin Ruiz", "ageYears": 10, "ageLabel": "10 años", "obs": ""}, {"id": "F-77", "num": 77, "gender": "F", "nombres": "Yare", "apellidos": "Meza Martinez", "fullName": "Yare Meza Martinez", "ageYears": 4, "ageLabel": "4 años", "obs": ""}, {"id": "F-78", "num": 78, "gender": "F", "nombres": "Greter", "apellidos": "Romero Simanca", "fullName": "Greter Romero Simanca", "ageYears": 2, "ageLabel": "2 años", "obs": ""}, {"id": "F-79", "num": 79, "gender": "F", "nombres": "Celeste", "apellidos": "Romero Simanca", "fullName": "Celeste Romero Simanca", "ageYears": 2, "ageLabel": "2 años", "obs": ""}, {"id": "F-80", "num": 80, "gender": "F", "nombres": "Elieth Paola", "apellidos": "Pertuz Diaz", "fullName": "Elieth Paola Pertuz Diaz", "ageYears": 10, "ageLabel": "10 años", "obs": ""}, {"id": "F-81", "num": 81, "gender": "F", "nombres": "Yoendelin", "apellidos": "Acevedo Herrera", "fullName": "Yoendelin Acevedo Herrera", "ageYears": 8, "ageLabel": "8 años", "obs": ""}, {"id": "F-82", "num": 82, "gender": "F", "nombres": "Yulianis Elizabeth", "apellidos": "Herrera", "fullName": "Yulianis Elizabeth Herrera", "ageYears": 6, "ageLabel": "6 años", "obs": ""}, {"id": "F-83", "num": 83, "gender": "F", "nombres": "Yulieth Vanessa", "apellidos": "Zabaleta Calderón", "fullName": "Yulieth Vanessa Zabaleta Calderón", "ageYears": 10, "ageLabel": "10 años", "obs": ""}, {"id": "F-84", "num": 84, "gender": "F", "nombres": "Madizon Celeste", "apellidos": "Taras Peñate", "fullName": "Madizon Celeste Taras Peñate", "ageYears": 1, "ageLabel": "1 año", "obs": ""}, {"id": "F-85", "num": 85, "gender": "F", "nombres": "Abigail", "apellidos": "Romerin Hernandez", "fullName": "Abigail Romerin Hernandez", "ageYears": 3, "ageLabel": "3 años", "obs": ""}, {"id": "F-86", "num": 86, "gender": "F", "nombres": "Dana Sofia", "apellidos": "Pertuz Navarro", "fullName": "Dana Sofia Pertuz Navarro", "ageYears": 10, "ageLabel": "10 años", "obs": ""}, {"id": "F-87", "num": 87, "gender": "F", "nombres": "Emma", "apellidos": "Pajaro Murillo", "fullName": "Emma Pajaro Murillo", "ageYears": 6, "ageLabel": "6 años", "obs": "*"}, {"id": "F-88", "num": 88, "gender": "F", "nombres": "Juliana", "apellidos": "Reyes Benite", "fullName": "Juliana Reyes Benite", "ageYears": 1, "ageLabel": "1 año", "obs": ""}, {"id": "F-89", "num": 89, "gender": "F", "nombres": "Dainy", "apellidos": "Pajaro Murillo", "fullName": "Dainy Pajaro Murillo", "ageYears": 1, "ageLabel": "1 año", "obs": "*"}, {"id": "F-90", "num": 90, "gender": "F", "nombres": "Thainy", "apellidos": "Beltran Pajaro", "fullName": "Thainy Beltran Pajaro", "ageYears": 1, "ageLabel": "1 año", "obs": "*"}, {"id": "F-91", "num": 91, "gender": "F", "nombres": "Sharolay", "apellidos": "Hernandez Camacho", "fullName": "Sharolay Hernandez Camacho", "ageYears": 5, "ageLabel": "5 años", "obs": ""}, {"id": "F-92", "num": 92, "gender": "F", "nombres": "Alanna", "apellidos": "Pajaro Montilla", "fullName": "Alanna Pajaro Montilla", "ageYears": 2, "ageLabel": "2 años", "obs": ""}, {"id": "F-93", "num": 93, "gender": "F", "nombres": "Geimi", "apellidos": "Reyes Monte", "fullName": "Geimi Reyes Monte", "ageYears": 4, "ageLabel": "4 años", "obs": ""}, {"id": "F-94", "num": 94, "gender": "F", "nombres": "Yeilin Maria", "apellidos": "Camargo Ospino", "fullName": "Yeilin Maria Camargo Ospino", "ageYears": 4, "ageLabel": "4 años", "obs": ""}, {"id": "F-95", "num": 95, "gender": "F", "nombres": "Maria Camila", "apellidos": "Marrugo Villadiego", "fullName": "Maria Camila Marrugo Villadiego", "ageYears": 8, "ageLabel": "8 años", "obs": ""}, {"id": "F-96", "num": 96, "gender": "F", "nombres": "Sandry", "apellidos": "Madero Beltran", "fullName": "Sandry Madero Beltran", "ageYears": 10, "ageLabel": "10 años", "obs": ""}, {"id": "F-97", "num": 97, "gender": "F", "nombres": "Aura", "apellidos": "Rocha Meza", "fullName": "Aura Rocha Meza", "ageYears": 5, "ageLabel": "5 años", "obs": ""}, {"id": "F-98", "num": 98, "gender": "F", "nombres": "Cloy", "apellidos": "Flores Marrugo", "fullName": "Cloy Flores Marrugo", "ageYears": 5, "ageLabel": "5 años", "obs": ""}, {"id": "F-99", "num": 99, "gender": "F", "nombres": "Nicol", "apellidos": "Castellon Gaviria", "fullName": "Nicol Castellon Gaviria", "ageYears": 8, "ageLabel": "8 años", "obs": ""}, {"id": "F-100", "num": 100, "gender": "F", "nombres": "Dayalin", "apellidos": "Castellon Gaviria", "fullName": "Dayalin Castellon Gaviria", "ageYears": 5, "ageLabel": "5 años", "obs": ""}, {"id": "F-101", "num": 101, "gender": "F", "nombres": "Paula", "apellidos": "de Arco", "fullName": "Paula de Arco", "ageYears": 4, "ageLabel": "4 años", "obs": ""}, {"id": "F-102", "num": 102, "gender": "F", "nombres": "Isabela", "apellidos": "Meza Llerena", "fullName": "Isabela Meza Llerena", "ageYears": 8, "ageLabel": "8 años", "obs": ""}, {"id": "F-103", "num": 103, "gender": "F", "nombres": "Mariana", "apellidos": "Linarez Pajaro", "fullName": "Mariana Linarez Pajaro", "ageYears": 7, "ageLabel": "7 años", "obs": ""}, {"id": "F-104", "num": 104, "gender": "F", "nombres": "Escarleth", "apellidos": "Hurtado Garcia", "fullName": "Escarleth Hurtado Garcia", "ageYears": 4, "ageLabel": "4 años", "obs": ""}, {"id": "F-105", "num": 105, "gender": "F", "nombres": "Breilin", "apellidos": "Simanca Torres", "fullName": "Breilin Simanca Torres", "ageYears": 5, "ageLabel": "5 años", "obs": ""}, {"id": "F-106", "num": 106, "gender": "F", "nombres": "Milagro", "apellidos": "Rodriguez", "fullName": "Milagro Rodriguez", "ageYears": 3, "ageLabel": "3 años", "obs": ""}, {"id": "F-107", "num": 107, "gender": "F", "nombres": "Briana", "apellidos": "Rocha Ponce", "fullName": "Briana Rocha Ponce", "ageYears": 5, "ageLabel": "5 años", "obs": ""}, {"id": "F-108", "num": 108, "gender": "F", "nombres": "Belen", "apellidos": "Cervante Lozano", "fullName": "Belen Cervante Lozano", "ageYears": 7, "ageLabel": "7 años", "obs": ""}, {"id": "F-109", "num": 109, "gender": "F", "nombres": "Lusiana", "apellidos": "Cervante Lozano", "fullName": "Lusiana Cervante Lozano", "ageYears": 9, "ageLabel": "9 años", "obs": ""}, {"id": "F-110", "num": 110, "gender": "F", "nombres": "Viviana Sofia", "apellidos": "Caicedo", "fullName": "Viviana Sofia Caicedo", "ageYears": 5, "ageLabel": "5 años", "obs": ""}, {"id": "F-111", "num": 111, "gender": "F", "nombres": "Valeria Yireth", "apellidos": "Pirela Marquez", "fullName": "Valeria Yireth Pirela Marquez", "ageYears": 3, "ageLabel": "3 años", "obs": ""}, {"id": "F-112", "num": 112, "gender": "F", "nombres": "Sara", "apellidos": "Pajaro", "fullName": "Sara Pajaro", "ageYears": 6, "ageLabel": "6 años", "obs": ""}, {"id": "F-113", "num": 113, "gender": "F", "nombres": "Keilin", "apellidos": "Pertuz", "fullName": "Keilin Pertuz", "ageYears": 9, "ageLabel": "9 años", "obs": ""}, {"id": "F-114", "num": 114, "gender": "F", "nombres": "Valeria", "apellidos": "Mendoza", "fullName": "Valeria Mendoza", "ageYears": 9, "ageLabel": "9 años", "obs": ""}, {"id": "F-115", "num": 115, "gender": "F", "nombres": "Siara", "apellidos": "Villadiego", "fullName": "Siara Villadiego", "ageYears": 9, "ageLabel": "9 años", "obs": ""}, {"id": "F-116", "num": 116, "gender": "F", "nombres": "Mairilianis", "apellidos": "Simancas", "fullName": "Mairilianis Simancas", "ageYears": 2, "ageLabel": "2 años", "obs": ""}, {"id": "F-117", "num": 117, "gender": "F", "nombres": "Daris Sofia", "apellidos": "Martinez", "fullName": "Daris Sofia Martinez", "ageYears": 0, "ageLabel": "4 meses", "obs": ""}, {"id": "F-118", "num": 118, "gender": "F", "nombres": "Elaine", "apellidos": "Flores", "fullName": "Elaine Flores", "ageYears": 3, "ageLabel": "3 años", "obs": ""}, {"id": "F-119", "num": 119, "gender": "F", "nombres": "Ailin", "apellidos": "Pajaro", "fullName": "Ailin Pajaro", "ageYears": 3, "ageLabel": "3 años", "obs": ""}, {"id": "F-120", "num": 120, "gender": "F", "nombres": "Ailanis", "apellidos": "Pajaro", "fullName": "Ailanis Pajaro", "ageYears": 0, "ageLabel": "4 meses", "obs": ""}, {"id": "F-121", "num": 121, "gender": "F", "nombres": "Isabela", "apellidos": "Pertuz", "fullName": "Isabela Pertuz", "ageYears": 8, "ageLabel": "8 años", "obs": ""}, {"id": "F-122", "num": 122, "gender": "F", "nombres": "Ailin", "apellidos": "Acosta", "fullName": "Ailin Acosta", "ageYears": 5, "ageLabel": "5 años", "obs": ""}, {"id": "F-123", "num": 123, "gender": "F", "nombres": "Samanta Sofia", "apellidos": "Barrios Rivero", "fullName": "Samanta Sofia Barrios Rivero", "ageYears": 10, "ageLabel": "10 años", "obs": ""}, {"id": "F-124", "num": 124, "gender": "F", "nombres": "Zara Valentina", "apellidos": "Rosario Rivero", "fullName": "Zara Valentina Rosario Rivero", "ageYears": 7, "ageLabel": "7 años", "obs": ""}, {"id": "M-1", "num": 1, "gender": "M", "nombres": "Samuel", "apellidos": "Pajaro Torres", "fullName": "Samuel Pajaro Torres", "ageYears": 8, "ageLabel": "8 años", "obs": ""}, {"id": "M-2", "num": 2, "gender": "M", "nombres": "Samir", "apellidos": "Pajaro Torres", "fullName": "Samir Pajaro Torres", "ageYears": 8, "ageLabel": "8 años", "obs": ""}, {"id": "M-3", "num": 3, "gender": "M", "nombres": "Alan David", "apellidos": "Pertuz Babilonia", "fullName": "Alan David Pertuz Babilonia", "ageYears": 4, "ageLabel": "4 años", "obs": "*"}, {"id": "M-4", "num": 4, "gender": "M", "nombres": "Isaac Josue", "apellidos": "Cabarcas Peña", "fullName": "Isaac Josue Cabarcas Peña", "ageYears": 1, "ageLabel": "1 año", "obs": "*"}, {"id": "M-5", "num": 5, "gender": "M", "nombres": "Owen David", "apellidos": "Castilla Cervante", "fullName": "Owen David Castilla Cervante", "ageYears": 5, "ageLabel": "5 años", "obs": ""}, {"id": "M-6", "num": 6, "gender": "M", "nombres": "Matias", "apellidos": "Suarez Marrugo", "fullName": "Matias Suarez Marrugo", "ageYears": 9, "ageLabel": "9 años", "obs": "*"}, {"id": "M-7", "num": 7, "gender": "M", "nombres": "Santiago", "apellidos": "Hurtado", "fullName": "Santiago Hurtado", "ageYears": 9, "ageLabel": "9 años", "obs": ""}, {"id": "M-8", "num": 8, "gender": "M", "nombres": "Juan David", "apellidos": "Gonzales Sabaleta", "fullName": "Juan David Gonzales Sabaleta", "ageYears": 5, "ageLabel": "5 años", "obs": ""}, {"id": "M-9", "num": 9, "gender": "M", "nombres": "Brian David", "apellidos": "Silgado Gonzales", "fullName": "Brian David Silgado Gonzales", "ageYears": 6, "ageLabel": "6 años", "obs": ""}, {"id": "M-10", "num": 10, "gender": "M", "nombres": "Brian David", "apellidos": "Castro Rodriguez", "fullName": "Brian David Castro Rodriguez", "ageYears": 6, "ageLabel": "6 años", "obs": ""}, {"id": "M-11", "num": 11, "gender": "M", "nombres": "Luis Santiago", "apellidos": "Padilla Castro", "fullName": "Luis Santiago Padilla Castro", "ageYears": 7, "ageLabel": "7 años", "obs": ""}, {"id": "M-12", "num": 12, "gender": "M", "nombres": "Shair Alonso", "apellidos": "Romerin Romero", "fullName": "Shair Alonso Romerin Romero", "ageYears": 8, "ageLabel": "8 años", "obs": ""}, {"id": "M-13", "num": 13, "gender": "M", "nombres": "Zaid Andres", "apellidos": "Cabarcas Chamorro", "fullName": "Zaid Andres Cabarcas Chamorro", "ageYears": 7, "ageLabel": "7 años", "obs": "*"}, {"id": "M-14", "num": 14, "gender": "M", "nombres": "Divan", "apellidos": "Carbonel Chamorro", "fullName": "Divan Carbonel Chamorro", "ageYears": 10, "ageLabel": "10 años", "obs": ""}, {"id": "M-15", "num": 15, "gender": "M", "nombres": "Dilan", "apellidos": "Paternina Peñaranda", "fullName": "Dilan Paternina Peñaranda", "ageYears": 4, "ageLabel": "4 años", "obs": ""}, {"id": "M-16", "num": 16, "gender": "M", "nombres": "Lenier", "apellidos": "Arrieta Bossio", "fullName": "Lenier Arrieta Bossio", "ageYears": 5, "ageLabel": "5 años", "obs": ""}, {"id": "M-17", "num": 17, "gender": "M", "nombres": "Gael", "apellidos": "Chamorro Pajoy", "fullName": "Gael Chamorro Pajoy", "ageYears": 4, "ageLabel": "4 años", "obs": ""}, {"id": "M-18", "num": 18, "gender": "M", "nombres": "Luis Mario", "apellidos": "Paternina", "fullName": "Luis Mario Paternina", "ageYears": 9, "ageLabel": "9 años", "obs": ""}, {"id": "M-19", "num": 19, "gender": "M", "nombres": "Carlos Angel", "apellidos": "Dominiqueti", "fullName": "Carlos Angel Dominiqueti", "ageYears": 9, "ageLabel": "9 años", "obs": ""}, {"id": "M-20", "num": 20, "gender": "M", "nombres": "Ronal", "apellidos": "Zambrano Simanca", "fullName": "Ronal Zambrano Simanca", "ageYears": 9, "ageLabel": "9 años", "obs": ""}, {"id": "M-21", "num": 21, "gender": "M", "nombres": "Emanuel", "apellidos": "Peñaranda", "fullName": "Emanuel Peñaranda", "ageYears": 2, "ageLabel": "2 años", "obs": ""}, {"id": "M-22", "num": 22, "gender": "M", "nombres": "Mathias", "apellidos": "Peña Flores", "fullName": "Mathias Peña Flores", "ageYears": 7, "ageLabel": "7 años", "obs": ""}, {"id": "M-23", "num": 23, "gender": "M", "nombres": "Braider", "apellidos": "Rollo Fontalvo", "fullName": "Braider Rollo Fontalvo", "ageYears": 3, "ageLabel": "3 años", "obs": ""}, {"id": "M-24", "num": 24, "gender": "M", "nombres": "Alan", "apellidos": "Rollo", "fullName": "Alan Rollo", "ageYears": 3, "ageLabel": "3 años", "obs": ""}, {"id": "M-25", "num": 25, "gender": "M", "nombres": "Liam Andres", "apellidos": "Rollo", "fullName": "Liam Andres Rollo", "ageYears": 7, "ageLabel": "7 años", "obs": ""}, {"id": "M-26", "num": 26, "gender": "M", "nombres": "Luis Estiven", "apellidos": "Rollo Romerin", "fullName": "Luis Estiven Rollo Romerin", "ageYears": 4, "ageLabel": "4 años", "obs": "*"}, {"id": "M-27", "num": 27, "gender": "M", "nombres": "Keile", "apellidos": "Rollo Cuesta", "fullName": "Keile Rollo Cuesta", "ageYears": 2, "ageLabel": "2 años", "obs": ""}, {"id": "M-28", "num": 28, "gender": "M", "nombres": "Roiber", "apellidos": "Rollo Rebollero", "fullName": "Roiber Rollo Rebollero", "ageYears": 9, "ageLabel": "9 años", "obs": ""}, {"id": "M-29", "num": 29, "gender": "M", "nombres": "Jhosuar", "apellidos": "Padilla Doria", "fullName": "Jhosuar Padilla Doria", "ageYears": 10, "ageLabel": "10 años", "obs": ""}, {"id": "M-30", "num": 30, "gender": "M", "nombres": "Kaleth", "apellidos": "Castro Pajaro", "fullName": "Kaleth Castro Pajaro", "ageYears": 3, "ageLabel": "3 años", "obs": "*"}, {"id": "M-31", "num": 31, "gender": "M", "nombres": "Keiner", "apellidos": "Guzman Pajaro", "fullName": "Keiner Guzman Pajaro", "ageYears": 9, "ageLabel": "9 años", "obs": "*"}, {"id": "M-32", "num": 32, "gender": "M", "nombres": "Moises", "apellidos": "Herrera", "fullName": "Moises Herrera", "ageYears": 6, "ageLabel": "6 años", "obs": ""}, {"id": "M-33", "num": 33, "gender": "M", "nombres": "Pablo Jose", "apellidos": "Bello Moreno", "fullName": "Pablo Jose Bello Moreno", "ageYears": 8, "ageLabel": "8 años", "obs": "*"}, {"id": "M-34", "num": 34, "gender": "M", "nombres": "Kaleth", "apellidos": "Ligardo Alcala", "fullName": "Kaleth Ligardo Alcala", "ageYears": 10, "ageLabel": "10 años", "obs": ""}, {"id": "M-35", "num": 35, "gender": "M", "nombres": "Smith", "apellidos": "Pereira Pajaro", "fullName": "Smith Pereira Pajaro", "ageYears": 9, "ageLabel": "9 años", "obs": ""}, {"id": "M-36", "num": 36, "gender": "M", "nombres": "Martin", "apellidos": "del Torro Perez", "fullName": "Martin del Torro Perez", "ageYears": 7, "ageLabel": "7 años", "obs": ""}, {"id": "M-37", "num": 37, "gender": "M", "nombres": "Luifer", "apellidos": "Guzman Pertuz", "fullName": "Luifer Guzman Pertuz", "ageYears": 9, "ageLabel": "9 años", "obs": ""}, {"id": "M-38", "num": 38, "gender": "M", "nombres": "Miguel", "apellidos": "Guzman Pertuz", "fullName": "Miguel Guzman Pertuz", "ageYears": 4, "ageLabel": "4 años", "obs": ""}, {"id": "M-39", "num": 39, "gender": "M", "nombres": "Tiago", "apellidos": "Barrera Zabaleta", "fullName": "Tiago Barrera Zabaleta", "ageYears": 9, "ageLabel": "9 años", "obs": "*"}, {"id": "M-40", "num": 40, "gender": "M", "nombres": "Sebastian", "apellidos": "Torre Zabaleta", "fullName": "Sebastian Torre Zabaleta", "ageYears": 9, "ageLabel": "9 años", "obs": ""}, {"id": "M-41", "num": 41, "gender": "M", "nombres": "Saul", "apellidos": "Ramos Zabaleta", "fullName": "Saul Ramos Zabaleta", "ageYears": 2, "ageLabel": "2 años", "obs": "*"}, {"id": "M-42", "num": 42, "gender": "M", "nombres": "Wuaner", "apellidos": "Barrio Ramos", "fullName": "Wuaner Barrio Ramos", "ageYears": 4, "ageLabel": "4 años", "obs": ""}, {"id": "M-43", "num": 43, "gender": "M", "nombres": "Yoister", "apellidos": "Diaz Bolivar", "fullName": "Yoister Diaz Bolivar", "ageYears": 5, "ageLabel": "5 años", "obs": ""}, {"id": "M-44", "num": 44, "gender": "M", "nombres": "Arlin David", "apellidos": "Serda Bolivar", "fullName": "Arlin David Serda Bolivar", "ageYears": 7, "ageLabel": "7 años", "obs": ""}, {"id": "M-45", "num": 45, "gender": "M", "nombres": "José Daniel", "apellidos": "Solipa Castro", "fullName": "José Daniel Solipa Castro", "ageYears": 10, "ageLabel": "10 años", "obs": "Balón"}, {"id": "M-46", "num": 46, "gender": "M", "nombres": "Jesús Manuel", "apellidos": "Solipa Castro", "fullName": "Jesús Manuel Solipa Castro", "ageYears": 9, "ageLabel": "9 años", "obs": ""}, {"id": "M-47", "num": 47, "gender": "M", "nombres": "Keider", "apellidos": "Guzman Orozco", "fullName": "Keider Guzman Orozco", "ageYears": 7, "ageLabel": "7 años", "obs": ""}, {"id": "M-48", "num": 48, "gender": "M", "nombres": "Julian David", "apellidos": "Romero", "fullName": "Julian David Romero", "ageYears": 2, "ageLabel": "2 años", "obs": ""}, {"id": "M-49", "num": 49, "gender": "M", "nombres": "Emanuel", "apellidos": "Perez Serda", "fullName": "Emanuel Perez Serda", "ageYears": 1, "ageLabel": "1 año", "obs": ""}, {"id": "M-50", "num": 50, "gender": "M", "nombres": "Neifer Jose", "apellidos": "Serda Guzmán", "fullName": "Neifer Jose Serda Guzmán", "ageYears": 8, "ageLabel": "8 años", "obs": ""}, {"id": "M-51", "num": 51, "gender": "M", "nombres": "Juan David", "apellidos": "Goméz Serda", "fullName": "Juan David Goméz Serda", "ageYears": 5, "ageLabel": "5 años", "obs": ""}, {"id": "M-52", "num": 52, "gender": "M", "nombres": "Cristofer", "apellidos": "Amador", "fullName": "Cristofer Amador", "ageYears": 6, "ageLabel": "6 años", "obs": ""}, {"id": "M-53", "num": 53, "gender": "M", "nombres": "Samuel", "apellidos": "Amador", "fullName": "Samuel Amador", "ageYears": 6, "ageLabel": "6 años", "obs": ""}, {"id": "M-54", "num": 54, "gender": "M", "nombres": "Alan David", "apellidos": "Estivenson Simanca", "fullName": "Alan David Estivenson Simanca", "ageYears": 8, "ageLabel": "8 años", "obs": ""}, {"id": "M-55", "num": 55, "gender": "M", "nombres": "Luis", "apellidos": "Serda Polo", "fullName": "Luis Serda Polo", "ageYears": 3, "ageLabel": "3 años", "obs": ""}, {"id": "M-56", "num": 56, "gender": "M", "nombres": "Yon Jairo", "apellidos": "Serda Perez", "fullName": "Yon Jairo Serda Perez", "ageYears": 1, "ageLabel": "1 año", "obs": ""}, {"id": "M-57", "num": 57, "gender": "M", "nombres": "Edith Jose", "apellidos": "Estrada Viellard", "fullName": "Edith Jose Estrada Viellard", "ageYears": 7, "ageLabel": "7 años", "obs": ""}, {"id": "M-58", "num": 58, "gender": "M", "nombres": "Kerwin Santiago", "apellidos": "Viellard Arrieta", "fullName": "Kerwin Santiago Viellard Arrieta", "ageYears": 9, "ageLabel": "9 años", "obs": ""}, {"id": "M-59", "num": 59, "gender": "M", "nombres": "Daiver", "apellidos": "Viloria Romero", "fullName": "Daiver Viloria Romero", "ageYears": 7, "ageLabel": "7 años", "obs": ""}, {"id": "M-60", "num": 60, "gender": "M", "nombres": "Darian", "apellidos": "Viloria Romero", "fullName": "Darian Viloria Romero", "ageYears": 3, "ageLabel": "3 años", "obs": ""}, {"id": "M-61", "num": 61, "gender": "M", "nombres": "Wilmer", "apellidos": "Gonzales Perez", "fullName": "Wilmer Gonzales Perez", "ageYears": 7, "ageLabel": "7 años", "obs": ""}, {"id": "M-62", "num": 62, "gender": "M", "nombres": "Santiago", "apellidos": "Morales Vale", "fullName": "Santiago Morales Vale", "ageYears": 8, "ageLabel": "8 años", "obs": ""}, {"id": "M-63", "num": 63, "gender": "M", "nombres": "Pablo", "apellidos": "Perez", "fullName": "Pablo Perez", "ageYears": 9, "ageLabel": "9 años", "obs": ""}, {"id": "M-64", "num": 64, "gender": "M", "nombres": "Oscar", "apellidos": "Orozco Franco", "fullName": "Oscar Orozco Franco", "ageYears": 9, "ageLabel": "9 años", "obs": ""}, {"id": "M-65", "num": 65, "gender": "M", "nombres": "Breiner José", "apellidos": "Serda Rojas", "fullName": "Breiner José Serda Rojas", "ageYears": 1, "ageLabel": "1 año", "obs": ""}, {"id": "M-66", "num": 66, "gender": "M", "nombres": "Thiago Andres", "apellidos": "Espinoza Romero", "fullName": "Thiago Andres Espinoza Romero", "ageYears": 6, "ageLabel": "6 años", "obs": ""}, {"id": "M-67", "num": 67, "gender": "M", "nombres": "Keiver Luis", "apellidos": "Romero Beltran", "fullName": "Keiver Luis Romero Beltran", "ageYears": 3, "ageLabel": "3 años", "obs": ""}, {"id": "M-68", "num": 68, "gender": "M", "nombres": "Nicolas David", "apellidos": "Simanca Serpa", "fullName": "Nicolas David Simanca Serpa", "ageYears": 10, "ageLabel": "10 años", "obs": "Balón"}, {"id": "M-69", "num": 69, "gender": "M", "nombres": "Jesús Damian", "apellidos": "Simanca Serpa", "fullName": "Jesús Damian Simanca Serpa", "ageYears": 9, "ageLabel": "9 años", "obs": ""}, {"id": "M-70", "num": 70, "gender": "M", "nombres": "Yair Alejandro", "apellidos": "Simanca Serpa", "fullName": "Yair Alejandro Simanca Serpa", "ageYears": 7, "ageLabel": "7 años", "obs": ""}, {"id": "M-71", "num": 71, "gender": "M", "nombres": "Keider Andres", "apellidos": "Meza Perez", "fullName": "Keider Andres Meza Perez", "ageYears": 2, "ageLabel": "2 años", "obs": ""}, {"id": "M-72", "num": 72, "gender": "M", "nombres": "Neimar", "apellidos": "Perez Garcia", "fullName": "Neimar Perez Garcia", "ageYears": 9, "ageLabel": "9 años", "obs": ""}, {"id": "M-73", "num": 73, "gender": "M", "nombres": "Abram", "apellidos": "Perez Garcia", "fullName": "Abram Perez Garcia", "ageYears": 7, "ageLabel": "7 años", "obs": ""}, {"id": "M-74", "num": 74, "gender": "M", "nombres": "Samuel", "apellidos": "Gonzales Ortiz", "fullName": "Samuel Gonzales Ortiz", "ageYears": 9, "ageLabel": "9 años", "obs": ""}, {"id": "M-75", "num": 75, "gender": "M", "nombres": "Jose", "apellidos": "Perez Beltran", "fullName": "Jose Perez Beltran", "ageYears": 10, "ageLabel": "10 años", "obs": "Balón"}, {"id": "M-76", "num": 76, "gender": "M", "nombres": "Liam David", "apellidos": "Hernandes Vale", "fullName": "Liam David Hernandes Vale", "ageYears": 1, "ageLabel": "1 año", "obs": ""}, {"id": "M-77", "num": 77, "gender": "M", "nombres": "Victor Manuel", "apellidos": "Romero Beltran", "fullName": "Victor Manuel Romero Beltran", "ageYears": 4, "ageLabel": "4 años", "obs": ""}, {"id": "M-78", "num": 78, "gender": "M", "nombres": "Oscar de Jesus", "apellidos": "Padilla Beltrán", "fullName": "Oscar de Jesus Padilla Beltrán", "ageYears": 10, "ageLabel": "10 años", "obs": "Balón"}, {"id": "M-79", "num": 79, "gender": "M", "nombres": "Adrian Andres", "apellidos": "Taras Taras", "fullName": "Adrian Andres Taras Taras", "ageYears": 5, "ageLabel": "5 años", "obs": ""}, {"id": "M-80", "num": 80, "gender": "M", "nombres": "Kelwin", "apellidos": "Taras", "fullName": "Kelwin Taras", "ageYears": 3, "ageLabel": "3 años", "obs": ""}, {"id": "M-81", "num": 81, "gender": "M", "nombres": "Alexander", "apellidos": "Perez Tara", "fullName": "Alexander Perez Tara", "ageYears": 1, "ageLabel": "1 año", "obs": ""}, {"id": "M-82", "num": 82, "gender": "M", "nombres": "Tiago André", "apellidos": "Vale Camargo", "fullName": "Tiago André Vale Camargo", "ageYears": 5, "ageLabel": "5 años", "obs": ""}, {"id": "M-83", "num": 83, "gender": "M", "nombres": "Keider Santiago", "apellidos": "Castro Camargo", "fullName": "Keider Santiago Castro Camargo", "ageYears": 8, "ageLabel": "8 años", "obs": ""}, {"id": "M-84", "num": 84, "gender": "M", "nombres": "Esteban", "apellidos": "Camargo Arroyo", "fullName": "Esteban Camargo Arroyo", "ageYears": 1, "ageLabel": "1 año", "obs": ""}, {"id": "M-85", "num": 85, "gender": "M", "nombres": "Alan Andres", "apellidos": "Camargo Camargo", "fullName": "Alan Andres Camargo Camargo", "ageYears": 3, "ageLabel": "3 años", "obs": ""}, {"id": "M-86", "num": 86, "gender": "M", "nombres": "Fabian Andres", "apellidos": "Camargo Camargo", "fullName": "Fabian Andres Camargo Camargo", "ageYears": 6, "ageLabel": "6 años", "obs": ""}, {"id": "M-87", "num": 87, "gender": "M", "nombres": "Andres Felipe", "apellidos": "Camargo Camargo", "fullName": "Andres Felipe Camargo Camargo", "ageYears": 8, "ageLabel": "8 años", "obs": ""}, {"id": "M-88", "num": 88, "gender": "M", "nombres": "Samuel David", "apellidos": "Arroyo Romerin", "fullName": "Samuel David Arroyo Romerin", "ageYears": 10, "ageLabel": "10 años", "obs": "Balón"}, {"id": "M-89", "num": 89, "gender": "M", "nombres": "Joel David", "apellidos": "Romerin", "fullName": "Joel David Romerin", "ageYears": 6, "ageLabel": "6 años", "obs": ""}, {"id": "M-90", "num": 90, "gender": "M", "nombres": "Editomar David", "apellidos": "Romerin", "fullName": "Editomar David Romerin", "ageYears": 4, "ageLabel": "4 años", "obs": ""}, {"id": "M-91", "num": 91, "gender": "M", "nombres": "Damar", "apellidos": "Romerin Cabarca", "fullName": "Damar Romerin Cabarca", "ageYears": 7, "ageLabel": "7 años", "obs": "*"}, {"id": "M-92", "num": 92, "gender": "M", "nombres": "Neikell Junior", "apellidos": "Pajaro Castro", "fullName": "Neikell Junior Pajaro Castro", "ageYears": 2, "ageLabel": "2 años", "obs": "*"}, {"id": "M-93", "num": 93, "gender": "M", "nombres": "Enain Santiago", "apellidos": "Pajaro Gutierrez", "fullName": "Enain Santiago Pajaro Gutierrez", "ageYears": 5, "ageLabel": "5 años", "obs": "*"}, {"id": "M-94", "num": 94, "gender": "M", "nombres": "Moises", "apellidos": "Mendez Navarro", "fullName": "Moises Mendez Navarro", "ageYears": 6, "ageLabel": "6 años", "obs": ""}, {"id": "M-95", "num": 95, "gender": "M", "nombres": "Liam David", "apellidos": "Campo Herrera", "fullName": "Liam David Campo Herrera", "ageYears": 4, "ageLabel": "4 años", "obs": ""}, {"id": "M-96", "num": 96, "gender": "M", "nombres": "Liam David", "apellidos": "Boto Calderón", "fullName": "Liam David Boto Calderón", "ageYears": 5, "ageLabel": "5 años", "obs": ""}, {"id": "M-97", "num": 97, "gender": "M", "nombres": "Jorge Antonio", "apellidos": "Boto Calderón", "fullName": "Jorge Antonio Boto Calderón", "ageYears": 9, "ageLabel": "9 años", "obs": ""}, {"id": "M-98", "num": 98, "gender": "M", "nombres": "Angel David", "apellidos": "Gonzales Villadiego", "fullName": "Angel David Gonzales Villadiego", "ageYears": 3, "ageLabel": "3 años", "obs": ""}, {"id": "M-99", "num": 99, "gender": "M", "nombres": "Luis Daniel", "apellidos": "del Castillo", "fullName": "Luis Daniel del Castillo", "ageYears": 10, "ageLabel": "10 años", "obs": ""}, {"id": "M-100", "num": 100, "gender": "M", "nombres": "Luis Eduardo", "apellidos": "Villadiego", "fullName": "Luis Eduardo Villadiego", "ageYears": 8, "ageLabel": "8 años", "obs": ""}, {"id": "M-101", "num": 101, "gender": "M", "nombres": "Oswaldo Luis", "apellidos": "Villadiego", "fullName": "Oswaldo Luis Villadiego", "ageYears": 3, "ageLabel": "3 años", "obs": ""}, {"id": "M-102", "num": 102, "gender": "M", "nombres": "Gael David", "apellidos": "Reyes Montes", "fullName": "Gael David Reyes Montes", "ageYears": 2, "ageLabel": "2 años", "obs": ""}, {"id": "M-103", "num": 103, "gender": "M", "nombres": "Jaicer David", "apellidos": "Barrio Beltran", "fullName": "Jaicer David Barrio Beltran", "ageYears": 3, "ageLabel": "3 años", "obs": "*"}, {"id": "M-104", "num": 104, "gender": "M", "nombres": "Yaciel David", "apellidos": "Hurtado Mesa", "fullName": "Yaciel David Hurtado Mesa", "ageYears": 4, "ageLabel": "4 años", "obs": ""}, {"id": "M-105", "num": 105, "gender": "M", "nombres": "Angel David", "apellidos": "Hurtado Mesa", "fullName": "Angel David Hurtado Mesa", "ageYears": 4, "ageLabel": "4 años", "obs": ""}, {"id": "M-106", "num": 106, "gender": "M", "nombres": "Mathia Jose", "apellidos": "Hurtado", "fullName": "Mathia Jose Hurtado", "ageYears": 3, "ageLabel": "3 años", "obs": ""}, {"id": "M-107", "num": 107, "gender": "M", "nombres": "Liam Enrique", "apellidos": "Barrio Visbal", "fullName": "Liam Enrique Barrio Visbal", "ageYears": 9, "ageLabel": "9 años", "obs": ""}, {"id": "M-108", "num": 108, "gender": "M", "nombres": "Samir", "apellidos": "Arrieta Puello", "fullName": "Samir Arrieta Puello", "ageYears": 7, "ageLabel": "7 años", "obs": ""}, {"id": "M-109", "num": 109, "gender": "M", "nombres": "Tiago Andres", "apellidos": "Ligardo Padilla", "fullName": "Tiago Andres Ligardo Padilla", "ageYears": 9, "ageLabel": "9 años", "obs": ""}, {"id": "M-110", "num": 110, "gender": "M", "nombres": "Liam Jose", "apellidos": "Marrugo Pajaro", "fullName": "Liam Jose Marrugo Pajaro", "ageYears": 8, "ageLabel": "8 años", "obs": ""}, {"id": "M-111", "num": 111, "gender": "M", "nombres": "Mateo", "apellidos": "Mesa", "fullName": "Mateo Mesa", "ageYears": 4, "ageLabel": "4 años", "obs": ""}, {"id": "M-112", "num": 112, "gender": "M", "nombres": "Matia", "apellidos": "Suarez Ortega", "fullName": "Matia Suarez Ortega", "ageYears": 5, "ageLabel": "5 años", "obs": ""}, {"id": "M-113", "num": 113, "gender": "M", "nombres": "Jhoan David", "apellidos": "Rocha De Avila", "fullName": "Jhoan David Rocha De Avila", "ageYears": 8, "ageLabel": "8 años", "obs": ""}, {"id": "M-114", "num": 114, "gender": "M", "nombres": "Neithan David", "apellidos": "Baes Alean", "fullName": "Neithan David Baes Alean", "ageYears": 10, "ageLabel": "10 años", "obs": ""}, {"id": "M-115", "num": 115, "gender": "M", "nombres": "Thiago Andres", "apellidos": "Rocha Ruiz", "fullName": "Thiago Andres Rocha Ruiz", "ageYears": 10, "ageLabel": "10 años", "obs": ""}, {"id": "M-116", "num": 116, "gender": "M", "nombres": "Freider de Jesús", "apellidos": "Pajaro Suarez", "fullName": "Freider de Jesús Pajaro Suarez", "ageYears": 7, "ageLabel": "7 años", "obs": ""}, {"id": "M-117", "num": 117, "gender": "M", "nombres": "Jhojan Stiven", "apellidos": "Villalba Carpio", "fullName": "Jhojan Stiven Villalba Carpio", "ageYears": 9, "ageLabel": "9 años", "obs": ""}, {"id": "M-118", "num": 118, "gender": "M", "nombres": "Matia de Jesús", "apellidos": "Caraballo Carpio", "fullName": "Matia de Jesús Caraballo Carpio", "ageYears": 1, "ageLabel": "1 año", "obs": ""}, {"id": "M-119", "num": 119, "gender": "M", "nombres": "Luis Mateo", "apellidos": "Carpio Valet", "fullName": "Luis Mateo Carpio Valet", "ageYears": null, "ageLabel": "Sin edad", "obs": ""}, {"id": "M-120", "num": 120, "gender": "M", "nombres": "Dorian", "apellidos": "Viloria Cerda", "fullName": "Dorian Viloria Cerda", "ageYears": 3, "ageLabel": "3 años", "obs": ""}, {"id": "M-121", "num": 121, "gender": "M", "nombres": "Daiver", "apellidos": "Viloria Cerda", "fullName": "Daiver Viloria Cerda", "ageYears": 8, "ageLabel": "8 años", "obs": ""}, {"id": "M-122", "num": 122, "gender": "M", "nombres": "Luis Mateo", "apellidos": "Carpio", "fullName": "Luis Mateo Carpio", "ageYears": 2, "ageLabel": "2 años", "obs": ""}, {"id": "M-123", "num": 123, "gender": "M", "nombres": "Emmanuel", "apellidos": "Perez Cerda", "fullName": "Emmanuel Perez Cerda", "ageYears": 1, "ageLabel": "1 año", "obs": ""}, {"id": "M-124", "num": 124, "gender": "M", "nombres": "Keider Andrez", "apellidos": "Tarra Ruiz", "fullName": "Keider Andrez Tarra Ruiz", "ageYears": 9, "ageLabel": "9 años", "obs": ""}, {"id": "M-125", "num": 125, "gender": "M", "nombres": "Heider Andres", "apellidos": "Ramos Ruiz", "fullName": "Heider Andres Ramos Ruiz", "ageYears": 6, "ageLabel": "6 años", "obs": ""}, {"id": "M-126", "num": 126, "gender": "M", "nombres": "Gael Matias", "apellidos": "Ruiz Torres", "fullName": "Gael Matias Ruiz Torres", "ageYears": 1, "ageLabel": "1 año", "obs": ""}, {"id": "M-127", "num": 127, "gender": "M", "nombres": "Keiner", "apellidos": "Pertuz", "fullName": "Keiner Pertuz", "ageYears": 8, "ageLabel": "8 años", "obs": ""}, {"id": "M-128", "num": 128, "gender": "M", "nombres": "Jesus", "apellidos": "Villadiego", "fullName": "Jesus Villadiego", "ageYears": 8, "ageLabel": "8 años", "obs": ""}, {"id": "M-129", "num": 129, "gender": "M", "nombres": "Jhojan", "apellidos": "Simanca", "fullName": "Jhojan Simanca", "ageYears": 10, "ageLabel": "10 años", "obs": ""}, {"id": "M-130", "num": 130, "gender": "M", "nombres": "Brian", "apellidos": "Pajaro", "fullName": "Brian Pajaro", "ageYears": 5, "ageLabel": "5 años", "obs": ""}, {"id": "M-131", "num": 131, "gender": "M", "nombres": "Leonel", "apellidos": "Pajaro", "fullName": "Leonel Pajaro", "ageYears": 7, "ageLabel": "7 años", "obs": ""}, {"id": "M-132", "num": 132, "gender": "M", "nombres": "Keiden", "apellidos": "Perez", "fullName": "Keiden Perez", "ageYears": 0, "ageLabel": "3 meses", "obs": ""}, {"id": "M-133", "num": 133, "gender": "M", "nombres": "Braiden Jose", "apellidos": "Arroyo", "fullName": "Braiden Jose Arroyo", "ageYears": 3, "ageLabel": "3 años", "obs": ""}, {"id": "M-134", "num": 134, "gender": "M", "nombres": "Heilen Andres", "apellidos": "Escorcia", "fullName": "Heilen Andres Escorcia", "ageYears": 4, "ageLabel": "4 años", "obs": ""}, {"id": "M-135", "num": 135, "gender": "M", "nombres": "Janer Luis", "apellidos": "Pajaro", "fullName": "Janer Luis Pajaro", "ageYears": 1, "ageLabel": "1 año", "obs": ""}, {"id": "M-136", "num": 136, "gender": "M", "nombres": "Ostin", "apellidos": "David", "fullName": "Ostin David", "ageYears": 8, "ageLabel": "8 años", "obs": ""}, {"id": "M-137", "num": 137, "gender": "M", "nombres": "Joel", "apellidos": "Pajaro", "fullName": "Joel Pajaro", "ageYears": 2, "ageLabel": "2 años", "obs": ""}, {"id": "M-138", "num": 138, "gender": "M", "nombres": "Eloy David", "apellidos": "Acosta", "fullName": "Eloy David Acosta", "ageYears": 5, "ageLabel": "5 años", "obs": ""}, {"id": "M-139", "num": 139, "gender": "M", "nombres": "Mathia", "apellidos": "Pajaro", "fullName": "Mathia Pajaro", "ageYears": null, "ageLabel": "Sin edad", "obs": ""}, {"id": "M-140", "num": 140, "gender": "M", "nombres": "Mateo", "apellidos": "Pajaro", "fullName": "Mateo Pajaro", "ageYears": null, "ageLabel": "Sin edad", "obs": ""}, {"id": "M-141", "num": 141, "gender": "M", "nombres": "Dominic", "apellidos": "Pajaro Murillo", "fullName": "Dominic Pajaro Murillo", "ageYears": 3, "ageLabel": "3 años", "obs": ""}];
+    const STORAGE_KEY = 'ruleta_sorteos_state_v1';
+
+    let participants = [...INITIAL_PARTICIPANTS];
+    let winners = []; // { id, num, gender, fullName, ageLabel, filterDesc }
+    let genderFilter = 'F'; // 'F' | 'M' | 'ALL'
+    let agePreset = 'ALL'; // 'ALL' | '0-2' | '3-5' | '6-10' | 'CUSTOM'
+    let customMin = 0;
+    let customMax = 10;
+    let includeNoAge = false;
+    let soundEnabled = true;
+
+    let isSpinning = false;
+    let currentAngle = 0;
+    let animFrameId = null;
+    let pendingWinner = null;
+    let audioCtx = null;
+
+    const PINK_PALETTE = ['#EC4899', '#F43F5E', '#D946EF', '#A855F7', '#FB7185', '#E879F9'];
+    const BLUE_PALETTE = ['#2563EB', '#0EA5E9', '#4F46E5', '#06B6D4', '#3B82F6', '#6366F1'];
+    const MIX_PALETTE  = ['#EC4899', '#2563EB', '#8B5CF6', '#0EA5E9', '#F43F5E', '#10B981'];
+
+    // Load saved state safely
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.participants) && parsed.participants.length > 0) {
+          participants = parsed.participants;
+        }
+        if (Array.isArray(parsed.winners)) {
+          winners = parsed.winners;
+        }
+      } catch (e) {
+        // Ignore storage errors
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ participants, winners }));
+      } catch (e) {
+        // Ignore storage errors
+      }
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(box._timer);
+      box._timer = setTimeout(() => box.classList.add('hidden'), 3200);
+    }
+
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playTick() {
+      if (!soundEnabled) return;
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      try {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(680, ctx.currentTime);
+        gain.gain.setValueAtTime(0.05, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.035);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.04);
+      } catch (e) {}
+    }
+
+    function playWinFanfare() {
+      if (!soundEnabled) return;
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      try {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          const t = ctx.currentTime + i * 0.09;
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.08, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.36);
+        });
+      } catch (e) {}
+    }
+
+    function getAgeRange() {
+      if (agePreset === 'ALL') return { min: null, max: null };
+      if (agePreset === '0-2') return { min: 0, max: 2 };
+      if (agePreset === '3-5') return { min: 3, max: 5 };
+      if (agePreset === '6-10') return { min: 6, max: 10 };
+      return { min: customMin, max: customMax };
+    }
+
+    function getEligibleParticipants() {
+      const wonIds = new Set(winners.map(w => w.id));
+      const { min, max } = getAgeRange();
+
+      return participants.filter(p => {
+        if (wonIds.has(p.id)) return false;
+        if (genderFilter !== 'ALL' && p.gender !== genderFilter) return false;
+        if (min !== null && max !== null) {
+          if (p.ageYears === null) return includeNoAge;
+          if (p.ageYears < min || p.ageYears > max) return false;
+        }
+        return true;
+      });
+    }
+
+    function getFilterDescription() {
+      const gText = genderFilter === 'F' ? 'Niñas' : (genderFilter === 'M' ? 'Niños' : 'Ambos');
+      let aText = 'Todas las edades';
+      if (agePreset === '0-2') aText = '0–2 años';
+      else if (agePreset === '3-5') aText = '3–5 años';
+      else if (agePreset === '6-10') aText = '6–10 años';
+      else if (agePreset === 'CUSTOM') aText = `${customMin}–${customMax} años`;
+      return `${gText} · ${aText}`;
+    }
+
+    function drawWheel() {
+      const canvas = document.getElementById('wheelCanvas');
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const size = Math.max(240, Math.floor(rect.width));
+      if (canvas.width !== size * dpr || canvas.height !== size * dpr) {
+        canvas.width = size * dpr;
+        canvas.height = size * dpr;
+      }
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, size, size);
+
+      const cx = size / 2;
+      const cy = size / 2;
+      const radius = size / 2 - 6;
+      const eligible = getEligibleParticipants();
+
+      if (eligible.length === 0) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.fillStyle = '#E2E8F0';
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#CBD5E1';
+        ctx.stroke();
+
+        ctx.fillStyle = '#64748B';
+        ctx.font = '600 14px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('Sin participantes en este filtro', cx, cy - 48);
+        ctx.restore();
+        return;
+      }
+
+      const palette = genderFilter === 'F' ? PINK_PALETTE : (genderFilter === 'M' ? BLUE_PALETTE : MIX_PALETTE);
+      const n = eligible.length;
+      const sliceAngle = (Math.PI * 2) / n;
+
+      // Font sizing adapts cleanly to number of slices
+      const fontSize = n <= 16 ? 12 : (n <= 35 ? 10 : (n <= 70 ? 8 : 6.5));
+
+      for (let i = 0; i < n; i++) {
+        const startAngle = currentAngle + i * sliceAngle;
+        const endAngle = startAngle + sliceAngle;
+
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, radius, startAngle, endAngle);
+        ctx.closePath();
+        ctx.fillStyle = palette[i % palette.length];
+        ctx.fill();
+
+        if (n <= 90) {
+          ctx.lineWidth = n > 50 ? 0.6 : 1.5;
+          ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+          ctx.stroke();
+        }
+
+        // Draw label
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(startAngle + sliceAngle / 2);
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = `700 ${fontSize}px Inter, sans-serif`;
+
+        const p = eligible[i];
+        const shortLabel = n > 60
+          ? `#${p.num} ${p.nombres.split(' ')[0]}`
+          : (n > 28 ? `#${p.num} ${p.nombres}` : `#${p.num} ${p.fullName.slice(0, 20)}`);
+        ctx.fillText(shortLabel, radius - 12, 0);
+        ctx.restore();
+      }
+
+      // Outer rim
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = '#0F172A';
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function updateUI() {
+      const fCount = participants.filter(p => p.gender === 'F').length;
+      const mCount = participants.filter(p => p.gender === 'M').length;
+      document.getElementById('datasetStatus').textContent =
+        `${participants.length} participantes cargados (${fCount} niñas · ${mCount} niños)`;
+
+      // Gender buttons
+      document.querySelectorAll('.gender-btn').forEach(btn => {
+        const g = btn.dataset.gender;
+        const active = g === genderFilter;
+        btn.className = `gender-btn px-2.5 py-2 rounded-lg text-xs font-semibold transition ${
+          active
+            ? (g === 'F' ? 'bg-rose-600 text-white shadow-sm' : (g === 'M' ? 'bg-blue-600 text-white shadow-sm' : 'bg-indigo-600 text-white shadow-sm'))
+            : 'text-slate-600 hover:text-slate-900'
+        }`;
+      });
+
+      // Age buttons
+      document.querySelectorAll('.age-btn').forEach(btn => {
+        const active = btn.dataset.preset === agePreset;
+        btn.className = `age-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition ${
+          active
+            ? 'bg-slate-900 text-white border-slate-900'
+            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+        }`;
+      });
+
+      document.getElementById('customAgeRow').classList.toggle('hidden', agePreset !== 'CUSTOM');
+
+      const eligible = getEligibleParticipants();
+      document.getElementById('eligibleCountBadge').textContent = `${eligible.length} disponibles`;
+      document.getElementById('excludedCountText').textContent = `${winners.length} ya ganaron`;
+      document.getElementById('activeFilterLabel').textContent = `Filtro: ${getFilterDescription()}`;
+
+      const canSpin = eligible.length > 0 && !isSpinning;
+      document.getElementById('spinBtn').disabled = !canSpin;
+      document.getElementById('centerSpinBtn').disabled = !canSpin;
+
+      // Winners list
+      document.getElementById('winnersCount').textContent = winners.length;
+      document.getElementById('undoWinnerBtn').disabled = winners.length === 0 || isSpinning;
+      const winnersListEl = document.getElementById('winnersList');
+      if (winners.length === 0) {
+        winnersListEl.innerHTML = `<div class="text-center py-6 text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">Aún no hay ganadores en esta sesión.</div>`;
+      } else {
+        winnersListEl.innerHTML = [...winners].reverse().map((w, idx) => {
+          const order = winners.length - idx;
+          const badgeCls = w.gender === 'F' ? 'bg-rose-100 text-rose-700' : 'bg-blue-100 text-blue-700';
+          const tag = w.gender === 'F' ? 'Niña' : 'Niño';
+          return `
+            <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[11px] font-bold text-slate-400">${order}.</span>
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${badgeCls}">${tag} #${w.num}</span>
+                  <span class="text-xs font-bold text-slate-900 truncate">${w.fullName}</span>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-0.5">${w.ageLabel} · ${w.filterDesc}</p>
+              </div>
+              <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-500 shrink-0"></i>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Pool list
+      const query = document.getElementById('searchPoolInput').value.trim().toLowerCase();
+      const filteredPool = query
+        ? eligible.filter(p => p.fullName.toLowerCase().includes(query) || String(p.num).includes(query))
+        : eligible;
+      document.getElementById('poolListCount').textContent = eligible.length;
+
+      const poolEl = document.getElementById('poolList');
+      if (filteredPool.length === 0) {
+        poolEl.innerHTML = `<div class="text-center py-6 text-xs text-slate-400">No hay participantes para mostrar.</div>`;
+      } else {
+        poolEl.innerHTML = filteredPool.map(p => {
+          const badgeCls = p.gender === 'F' ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-blue-50 text-blue-700 border-blue-200';
+          const tag = p.gender === 'F' ? 'Niña' : 'Niño';
+          return `
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-slate-100 hover:bg-slate-50">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="px-2 py-0.5 rounded-md text-[11px] font-bold border ${badgeCls}">${tag} #${p.num}</span>
+                <span class="text-xs font-semibold text-slate-800 truncate">${p.fullName}</span>
+                ${p.obs === '*' ? '<span class="text-rose-600 font-bold text-xs">*</span>' : ''}
+              </div>
+              <span class="text-[11px] font-medium text-slate-500 shrink-0">${p.ageLabel}</span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      if (window.lucide) lucide.createIcons();
+      drawWheel();
+    }
+
+    function spinWheel() {
+      const eligible = getEligibleParticipants();
+      if (isSpinning || eligible.length === 0) return;
+
+      isSpinning = true;
+      updateUI();
+
+      if (animFrameId) cancelAnimationFrame(animFrameId);
+
+      const n = eligible.length;
+      const sliceAngle = (Math.PI * 2) / n;
+      const startAngle = currentAngle;
+      // Spin 6 to 9 full rotations + random angle
+      const extraSpins = (6 + Math.random() * 3) * Math.PI * 2;
+      const targetAngle = startAngle + extraSpins + Math.random() * Math.PI * 2;
+      const duration = 4500;
+      const startTime = performance.now();
+      let lastSliceIdx = -1;
+
+      function easeOutCubic(t) {
+        return 1 - Math.pow(1 - t, 3);
+      }
+
+      function frame(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        const eased = easeOutCubic(progress);
+        currentAngle = startAngle + (targetAngle - startAngle) * eased;
+
+        // Pointer is at -Math.PI / 2 (12 o'clock)
+        const pointerRel = ((-Math.PI / 2 - currentAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+        const sliceIdx = Math.floor(pointerRel / sliceAngle) % n;
+        if (sliceIdx !== lastSliceIdx) {
+          if (lastSliceIdx !== -1) playTick();
+          lastSliceIdx = sliceIdx;
+        }
+
+        drawWheel();
+
+        if (progress < 1) {
+          animFrameId = requestAnimationFrame(frame);
+        } else {
+          isSpinning = false;
+          const winner = eligible[sliceIdx];
+          openWinnerModal(winner);
+          updateUI();
+        }
+      }
+
+      animFrameId = requestAnimationFrame(frame);
+    }
+
+    function openWinnerModal(winner) {
+      pendingWinner = winner;
+      const badge = document.getElementById('winnerBadge');
+      if (winner.gender === 'F') {
+        badge.textContent = `Niña #${winner.num}${winner.obs === '*' ? ' ★' : ''}`;
+        badge.className = 'inline-block px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider mb-2 bg-rose-100 text-rose-700';
+      } else {
+        badge.textContent = `Niño #${winner.num}${winner.obs === '*' ? ' ★' : ''}`;
+        badge.className = 'inline-block px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider mb-2 bg-blue-100 text-blue-700';
+      }
+
+      document.getElementById('winnerName').textContent = winner.fullName;
+      document.getElementById('winnerAge').textContent = `Edad: ${winner.ageLabel}`;
+
+      const modal = document.getElementById('winnerModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      playWinFanfare();
+      if (window.confetti) {
+        confetti({ particleCount: 110, spread: 75, origin: { y: 0.6 } });
+      }
+    }
+
+    function closeWinnerModal() {
+      const modal = document.getElementById('winnerModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      pendingWinner = null;
+    }
+
+    function parseExcelAge(rawAge) {
+      if (rawAge === null || rawAge === undefined || rawAge === '') {
+        return { ageYears: null, ageLabel: 'Sin edad' };
+      }
+      if (typeof rawAge === 'number') {
+        return { ageYears: rawAge, ageLabel: `${rawAge} ${rawAge === 1 ? 'año' : 'años'}` };
+      }
+      const str = String(rawAge).trim();
+      if (!str) return { ageYears: null, ageLabel: 'Sin edad' };
+      if (str.toLowerCase().includes('mes')) {
+        return { ageYears: 0, ageLabel: str };
+      }
+      const n = parseInt(str, 10);
+      if (!isNaN(n)) {
+        return { ageYears: n, ageLabel: `${n} ${n === 1 ? 'año' : 'años'}` };
+      }
+      return { ageYears: null, ageLabel: str };
+    }
+
+    function handleExcelUpload(file) {
+      if (!file || !window.XLSX) return;
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        try {
+          const data = new Uint8Array(evt.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const imported = [];
+
+          workbook.SheetNames.forEach(sheetName => {
+            const lower = sheetName.toLowerCase();
+            const gender = lower.includes('niño') || lower.includes('nino') ? 'M' : 'F';
+            const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { header: 1, defval: '' });
+
+            // Find header row containing N° / Nombres
+            let startIdx = 0;
+            for (let i = 0; i < Math.min(rows.length, 6); i++) {
+              const rowStr = rows[i].map(c => String(c).toLowerCase()).join(' ');
+              if (rowStr.includes('nombre')) {
+                startIdx = i + 1;
+                break;
+              }
+            }
+
+            for (let i = startIdx; i < rows.length; i++) {
+              const r = rows[i];
+              const num = parseInt(r[0], 10);
+              const nombres = String(r[1] || '').trim();
+              const apellidos = String(r[2] || '').trim();
+              if (!nombres && !apellidos) continue;
+              const { ageYears, ageLabel } = parseExcelAge(r[3]);
+              const obs = String(r[4] || '').trim();
+              const finalNum = isNaN(num) ? (imported.length + 1) : num;
+              imported.push({
+                id: `${gender}-${finalNum}`,
+                num: finalNum,
+                gender,
+                nombres,
+                apellidos,
+                fullName: `${nombres} ${apellidos}`.trim(),
+                ageYears,
+                ageLabel,
+                obs,
+              });
+            }
+          });
+
+          if (imported.length === 0) {
+            showToast('No se encontraron registros válidos en el Excel.');
+            return;
+          }
+
+          participants = imported;
+          saveState();
+          updateUI();
+          showToast(`Excel cargado: ${imported.length} participantes actualizados.`);
+        } catch (err) {
+          showToast('Error al leer el archivo Excel.');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    // Event Listeners
+    document.querySelectorAll('.gender-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (isSpinning) return;
+        genderFilter = btn.dataset.gender;
+        updateUI();
+      });
+    });
+
+    document.querySelectorAll('.age-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (isSpinning) return;
+        agePreset = btn.dataset.preset;
+        updateUI();
+      });
+    });
+
+    document.getElementById('minAgeInput').addEventListener('input', (e) => {
+      customMin = Math.max(0, parseInt(e.target.value || '0', 10));
+      updateUI();
+    });
+
+    document.getElementById('maxAgeInput').addEventListener('input', (e) => {
+      customMax = Math.max(0, parseInt(e.target.value || '10', 10));
+      updateUI();
+    });
+
+    document.getElementById('includeNoAgeCheck').addEventListener('change', (e) => {
+      includeNoAge = e.target.checked;
+      updateUI();
+    });
+
+    document.getElementById('searchPoolInput').addEventListener('input', () => updateUI());
+    document.getElementById('spinBtn').addEventListener('click', spinWheel);
+    document.getElementById('centerSpinBtn').addEventListener('click', spinWheel);
+
+    document.getElementById('confirmWinnerBtn').addEventListener('click', () => {
+      if (pendingWinner) {
+        winners.push({
+          id: pendingWinner.id,
+          num: pendingWinner.num,
+          gender: pendingWinner.gender,
+          fullName: pendingWinner.fullName,
+          ageLabel: pendingWinner.ageLabel,
+          filterDesc: getFilterDescription(),
+        });
+        saveState();
+        showToast(`${pendingWinner.fullName} confirmado y retirado de próximos sorteos.`);
+      }
+      closeWinnerModal();
+      updateUI();
+    });
+
+    document.getElementById('discardWinnerBtn').addEventListener('click', () => {
+      closeWinnerModal();
+      showToast('Participante mantenido en la ruleta.');
+    });
+
+    document.getElementById('undoWinnerBtn').addEventListener('click', () => {
+      if (winners.length === 0 || isSpinning) return;
+      const removed = winners.pop();
+      saveState();
+      updateUI();
+      showToast(`Se devolvió a ${removed.fullName} a la ruleta.`);
+    });
+
+    document.getElementById('resetAllBtn').addEventListener('click', () => {
+      const m = document.getElementById('resetModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    });
+
+    document.getElementById('cancelResetBtn').addEventListener('click', () => {
+      const m = document.getElementById('resetModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    });
+
+    document.getElementById('confirmResetBtn').addEventListener('click', () => {
+      winners = [];
+      saveState();
+      const m = document.getElementById('resetModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+      updateUI();
+      showToast('Sorteo restablecido: todos están disponibles.');
+    });
+
+    document.getElementById('soundToggleBtn').addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      document.getElementById('soundLabel').textContent = soundEnabled ? 'Sonido: ON' : 'Sonido: OFF';
+      document.getElementById('soundIcon').setAttribute('data-lucide', soundEnabled ? 'volume-2' : 'volume-x');
+      if (window.lucide) lucide.createIcons();
+    });
+
+    document.getElementById('excelInput').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (file) handleExcelUpload(file);
+      e.target.value = '';
+    });
+
+    window.addEventListener('resize', drawWheel);
+
+    // Init
+    loadState();
+    updateUI();
+  </script>
+</body>
+</html>
